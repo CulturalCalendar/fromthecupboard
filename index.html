@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="From the Cupboard — find vegan recipe ideas based on what's in your kitchen.">
+  <title>From the Cupboard</title>
+  <script src="ingredients.js"></script>
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: none; text-size-adjust: none; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #FAFAF8;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    .hero { text-align: center; margin-bottom: 2rem; }
+    .hero h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      color: #1a1a1a;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.4rem;
+    }
+    .hero p { font-size: 1rem; color: #666; }
+
+    /* ── Search bar ─────────────────────────────────────────────── */
+    .search-wrap {
+      position: relative;
+      max-width: 500px;
+      margin: 0 auto 1rem;
+    }
+    .search-wrap input {
+      width: 100%;
+      padding: 0.8rem 1.2rem;
+      border-radius: 40px;
+      border: 1.5px solid #ddd;
+      font-size: 0.95rem;
+      background: #fff;
+      color: #1a1a1a;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-wrap input:focus { border-color: #639922; }
+    .search-drop {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0; right: 0;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 16px;
+      z-index: 100;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .search-drop.open { display: block; }
+    .search-drop-item {
+      padding: 0.65rem 1.2rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: #1a1a1a;
+    }
+    .search-drop-item:hover { background: #f5f5f2; }
+    .search-drop-item.add-custom { color: #639922; font-weight: 500; }
+
+    /* ── Hint text ──────────────────────────────────────────────── */
+    .hint {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #999;
+      margin-bottom: 1.1rem;
+      line-height: 1.7;
+    }
+
+    /* ── Ingredient columns (desktop) ───────────────────────────── */
+    .columns {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .col {
+      border-radius: 18px;
+      border: 2px solid transparent;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .col.pantry {
+      border-color: rgba(250,199,101,0.45);
+      background: linear-gradient(160deg, #FEF9EC 0%, #fff 60%);
+    }
+    .col.produce {
+      border-color: rgba(93,202,165,0.45);
+      background: linear-gradient(160deg, #EDFAF3 0%, #fff 60%);
+    }
+    .col.grains {
+      border-color: rgba(240,155,123,0.45);
+      background: linear-gradient(160deg, #FFF0E8 0%, #fff 60%);
+    }
+    .col.nuts {
+      border-color: rgba(175,169,236,0.45);
+      background: linear-gradient(160deg, #F5F0FE 0%, #fff 60%);
+    }
+    .col-head {
+      padding: 14px 14px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .col-icon {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .col.pantry  .col-icon { background: #FEF9EC; }
+    .col.produce .col-icon { background: #EDFAF3; }
+    .col.grains  .col-icon { background: #FFF0E8; }
+    .col.nuts    .col-icon { background: #F5F0FE; }
+    .col-title { font-size: 0.875rem; font-weight: 600; color: #1a1a1a; }
+    .col-count { font-size: 0.7rem; color: #888; margin-top: 1px; }
+    .col-divider { height: 1px; margin: 0 12px; background: rgba(0,0,0,0.07); }
+    .col-body {
+      padding: 10px 10px 12px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+
+    /* ── Ingredient rows ────────────────────────────────────────── */
+    .ing-row {
+      display: flex; align-items: center;
+      padding: 6px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.1s;
+      user-select: none;
+    }
+    .ing-row:hover { background: rgba(0,0,0,0.04); }
+    .ing-name { font-size: 0.82rem; color: #777; }
+
+    /* Selected — each category gets its own colour */
+    .ing-row.on-pantry  { background: #FFF4D6; }
+    .ing-row.on-produce { background: #DCF4E8; }
+    .ing-row.on-grains  { background: #FFE8D6; }
+    .ing-row.on-nuts    { background: #EAE6FF; }
+    .ing-row.on-pantry  .ing-name { color: #7A5200; font-weight: 600; }
+    .ing-row.on-produce .ing-name { color: #1A6639; font-weight: 600; }
+    .ing-row.on-grains  .ing-name { color: #7A3300; font-weight: 600; }
+    .ing-row.on-nuts    .ing-name { color: #3D2D99; font-weight: 600; }
+
+    /* Must-use — saturated version of category colour */
+    .ing-row.must-pantry  { background: #FAC765; }
+    .ing-row.must-produce { background: #5DCAA5; }
+    .ing-row.must-grains  { background: #F09B7B; }
+    .ing-row.must-nuts    { background: #AFA9EC; }
+    .ing-row.must-pantry  .ing-name { color: #4A2E00; font-weight: 600; }
+    .ing-row.must-produce .ing-name { color: #043427; font-weight: 600; }
+    .ing-row.must-grains  .ing-name { color: #4A1500; font-weight: 600; }
+    .ing-row.must-nuts    .ing-name { color: #1A1060; font-weight: 600; }
+    .must-star { font-size: 0.65rem; margin-left: 4px; }
+
+    /* ── Expand bar ─────────────────────────────────────────────── */
+    .expand-bar {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin: 8px 0 1.75rem;
+      padding: 10px 0;
+      border-radius: 0 0 16px 16px;
+      border: 1.5px solid #e8e8e4;
+      border-top: none;
+      background: #fff;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .expand-bar:hover { background: #f5f5f2; }
+    .expand-bar span { font-size: 0.78rem; color: #888; }
+    .expand-arr { font-size: 0.85rem; color: #aaa; display: inline-block; transition: transform 0.2s; }
+    .expand-bar.open .expand-arr { transform: rotate(180deg); }
+
+    /* ── Mood / cuisine section ─────────────────────────────────── */
+    .mood-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.75rem;
+    }
+    .mood-block { text-align: center; }
+    .mood-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #aaa;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .mood-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .m-chip {
+      padding: 7px 18px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      border: 1.5px solid #e0e0e0;
+      color: #888;
+      background: #f5f5f2;
+      transition: all 0.12s;
+      user-select: none;
+    }
+    .m-chip:hover { border-color: #ccc; color: #555; }
+    .m-chip.fl-on { background: #FEF9EC; border-color: #EF9F27; color: #633806; }
+    .m-chip.cu-on { background: #E6F1FB; border-color: #378ADD; color: #0C447C; }
+
+    /* ── CTA button ─────────────────────────────────────────────── */
+    .cta-wrap { text-align: center; }
+    .cta {
+      display: inline-block;
+      padding: 0.9rem 3rem;
+      background: #3B6D11;
+      color: #fff;
+      border: none;
+      border-radius: 40px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(99,153,34,0.28);
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    }
+    .cta:hover { background: #27500A; box-shadow: 0 6px 20px rgba(99,153,34,0.35); }
+    .cta:active { transform: scale(0.98); }
+    .cta:disabled { background: #aaa; box-shadow: none; cursor: default; }
+
+    /* ── Loading screen ─────────────────────────────────────────── */
+    #page-loading .container { text-align: center; padding-top: 5rem; }
+    .dot-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 1.5rem; }
+    .dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #639922; opacity: 0.2;
+      animation: pulse 1.2s infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.15; transform: scale(0.85); }
+      50%       { opacity: 1;    transform: scale(1.1);  }
+    }
+    .loading-text { font-size: 1.15rem; color: #888; font-style: italic; }
+
+    /* ── Results screen ─────────────────────────────────────────── */
+    .results-nav {
+      display: flex; align-items: center; justify-content: flex-start;
+      margin-bottom: 1.5rem;
+    }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.85rem; color: #888; cursor: pointer;
+      padding: 6px 14px; border-radius: 20px;
+      border: 1px solid #e0e0e0; background: #fff;
+      transition: background 0.12s;
+    }
+    .back-btn:hover { background: #f5f5f2; }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 14px;
+    }
+    .recipe-card {
+      background: #fff;
+      border-radius: 20px;
+      border: 1.5px solid #e8e8e4;
+      padding: 1.25rem;
+      display: flex; flex-direction: column; gap: 10px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .recipe-card:hover { border-color: #ccc; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    .recipe-card-emoji { font-size: 1.75rem; }
+    .recipe-card-name { font-size: 1rem; font-weight: 600; color: #1a1a1a; line-height: 1.3; }
+    .recipe-card-desc { font-size: 0.85rem; color: #666; line-height: 1.65; flex: 1; }
+    .card-actions { display: flex; gap: 8px; margin-top: 4px; }
+    .btn-recipe {
+      flex: 1; padding: 9px 0; border-radius: 14px; border: none;
+      font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      background: #EAF3DE; color: #3B6D11;
+      transition: background 0.12s;
+    }
+    .btn-recipe:hover { background: #d6eccc; }
+    .btn-search {
+      flex: 1; padding: 9px 0; border-radius: 14px;
+      border: 1px solid #e0e0e0; font-size: 0.82rem; cursor: pointer;
+      background: #fff; color: #666;
+      transition: background 0.12s;
+    }
+    .btn-search:hover { background: #f5f5f2; }
+
+    /* Error state */
+    .error-msg {
+      text-align: center; padding: 2rem 1rem;
+      color: #c0392b; font-size: 0.9rem; line-height: 1.7;
+    }
+    .error-msg button {
+      margin-top: 1rem;
+      padding: 0.6rem 1.5rem;
+      border-radius: 20px;
+      border: 1px solid #e0e0e0;
+      background: #fff; cursor: pointer; font-size: 0.85rem;
+    }
+
+    /* ── MOBILE overrides (≤ 640px) ─────────────────────────────── */
+    @media (max-width: 640px) {
+      .container { padding: 1.25rem 1rem 2.5rem; }
+      .hero h1 { font-size: 1.5rem; }
+
+      /* Replace columns with 2x2 grid of tap cards */
+      .desktop-only { display: none; }
+
+      .cat-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 1.25rem;
+      }
+      .cat-btn {
+        border-radius: 18px;
+        border: 2px solid transparent;
+        padding: 14px 12px;
+        cursor: pointer;
+        position: relative;
+        transition: transform 0.1s;
+        min-height: 100px;
+      }
+      .cat-btn:active { transform: scale(0.97); }
+      .cat-btn.pantry {
+        border-color: rgba(250,199,101,0.6);
+        background: linear-gradient(145deg, #FEF9EC, #fff);
+      }
+      .cat-btn.produce {
+        border-color: rgba(93,202,165,0.6);
+        background: linear-gradient(145deg, #EDFAF3, #fff);
+      }
+      .cat-btn.grains {
+        border-color: rgba(240,155,123,0.6);
+        background: linear-gradient(145deg, #FFF0E8, #fff);
+      }
+      .cat-btn.nuts {
+        border-color: rgba(175,169,236,0.6);
+        background: linear-gradient(145deg, #F5F0FE, #fff);
+      }
+      .cat-btn-icon { font-size: 1.4rem; margin-bottom: 5px; display: block; }
+      .cat-btn-name { font-size: 0.875rem; font-weight: 600; color: #1a1a1a; display: block; margin-bottom: 2px; }
+      .cat-btn-preview { font-size: 0.7rem; color: #888; display: block; line-height: 1.4; }
+      .cat-badge {
+        position: absolute; top: 9px; right: 9px;
+        font-size: 0.65rem; padding: 2px 7px; border-radius: 10px;
+        background: #f0f0ec; color: #888;
+      }
+      .cat-badge.pantry-has  { background: #FFF4D6; color: #7A5200; }
+      .cat-badge.produce-has { background: #DCF4E8; color: #1A6639; }
+      .cat-badge.grains-has  { background: #FFE8D6; color: #7A3300; }
+      .cat-badge.nuts-has    { background: #EAE6FF; color: #3D2D99; }
+
+      /* Mobile: mood chips smaller */
+      .m-chip { padding: 6px 13px; font-size: 0.78rem; }
+      .mood-row { gap: 1rem; }
+
+      /* Mobile: full-width CTA */
+      .cta { width: 100%; padding: 0.9rem 1rem; }
+
+      /* Mobile: cards stack */
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (min-width: 641px) {
+      .mobile-only { display: none; }
+    }
+
+    /* ── Modal (mobile ingredient list) ─────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 1.5rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 22px;
+      padding: 1.25rem 1rem 1.5rem;
+      width: 90vw; max-width: 360px;
+      max-height: 80vh;
+      display: flex; flex-direction: column;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px; flex-shrink: 0;
+    }
+    .modal-title { font-size: 1.05rem; font-weight: 600; color: #1a1a1a; display: flex; align-items: center; gap: 8px; }
+    .modal-close { font-size: 1.25rem; cursor: pointer; color: #aaa; padding: 2px 8px; line-height: 1; }
+    .modal-body { overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+    .modal-body .ing-row .ing-name { font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PAGE 1: INGREDIENT SELECTION
+  ═══════════════════════════════════════════════════════════════ -->
+  <div id="page-ingredients" class="page active">
+    <div class="container">
+      <div class="hero">
+        <h1>From the Cupboard</h1>
+        <p>What's in your kitchen today?</p>
+      </div>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <input type="text" id="searchInput" placeholder="Search or add an ingredient..." autocomplete="off">
+        <div class="search-drop" id="searchDrop"></div>
+      </div>
+
+      <!-- Hint -->
+      <p class="hint">
+        Tap once to mark as <em>ingredient available</em> &nbsp;&middot;&nbsp;
+        tap again to mark as <strong>must use</strong> &nbsp;&middot;&nbsp;
+        tap again to remove
+      </p>
+
+      <!-- DESKTOP: four columns -->
+      <div class="desktop-only">
+        <div class="columns" id="desktopColumns"></div>
+        <div class="expand-bar" id="expandBar">
+          <span id="expandLabel">show more</span>
+          <span class="expand-arr" id="expandArr">&#9660;</span>
+        </div>
+      </div>
+
+      <!-- MOBILE: 2x2 tap cards -->
+      <div class="mobile-only">
+        <div class="cat-grid" id="mobileGrid"></div>
+      </div>
+
+      <!-- Mood & Cuisine -->
+      <div class="mood-row">
+        <div class="mood-block">
+          <div class="mood-title">Flavor mood</div>
+          <div class="mood-chips" id="flavorChips"></div>
+        </div>
+        <div class="mood-block">
+          <div class="mood-title">Cuisine</div>
+          <div class="mood-chips" id="cuisineChips"></div>
+        </div>
+      </div>
+
+      <div class="cta-wrap">
+        <button class="cta" id="findBtn">Find recipe ideas &nbsp;&#8594;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile modal for ingredient list -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" id="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="modalTitle"></div>
+        <span class="modal-close" id="modalClose">&#10005;</span>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PAGE 2: LOADING
+  ═══════════════════════════════════════════════════════════════ -->
+  <div id="page-loading" class="page">
+    <div class="container">
+      <div class="hero"><h1>From the Cupboard</h1></div>
+      <div class="dot-row">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+      <div class="loading-text">Rummaging the cupboard...</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════
+       PAGE 3: RESULTS
+  ═══════════════════════════════════════════════════════════════ -->
+  <div id="page-results" class="page">
+    <div class="container">
+      <div class="hero"><h1>From the Cupboard</h1></div>
+      <div class="results-nav">
+        <div class="back-btn" id="backBtn">&#8592; Change ingredients</div>
+      </div>
+      <div id="resultsContent"></div>
+    </div>
+  </div>
+
+  <script>
+  // ── CONFIG ──────────────────────────────────────────────────────
+  // Replace this with your deployed Cloudflare Worker URL after deploying worker.js
+  const WORKER_URL = 'https://fromthecupboard.tom-offrede.workers.dev/';
+
+  const PREVIEW_COUNT = 5; // items shown per column before "show more"
+
+  // ── STATE ───────────────────────────────────────────────────────
+  const mustSet    = new Set(); // ingredient names marked "must use"
+  const customItems = [];       // user-added custom ingredients
+  let expanded     = false;
+  let activeModal  = null;      // which category is open in mobile modal
+  const selectedFlavors  = new Set();
+  const selectedCuisines = new Set();
+
+  // Working copy of ingredient on/off state, keyed by ingredient name
+  const state = {};
+
+  // ── LOCALSTORAGE ────────────────────────────────────────────────
+  const LS_PANTRY   = 'ftc_pantry';
+  const LS_GRAINS   = 'ftc_grains';
+  const LS_NUTS     = 'ftc_nuts';
+  const LS_MUST     = 'ftc_must';
+  const LS_CUSTOM   = 'ftc_custom';
+  const LS_SESSION  = 'ftc_session'; // date string of last session
+  const LS_FLAVORS  = 'ftc_flavors';
+  const LS_CUISINES = 'ftc_cuisines';
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  }
+
+  function isNewSession() {
+    return localStorage.getItem(LS_SESSION) !== todayStr();
+  }
+
+  function markSession() {
+    localStorage.setItem(LS_SESSION, todayStr());
+  }
+
+  function saveState() {
+    // Persist pantry, grains, nuts (on + must), custom items, mood selections
+    const pantryOn = INGREDIENTS.pantry.items
+      .filter(i => state[i.n]).map(i => i.n);
+    const grainsOn = INGREDIENTS.grains.items
+      .filter(i => state[i.n]).map(i => i.n);
+    const nutsOn   = INGREDIENTS.nuts.items
+      .filter(i => state[i.n]).map(i => i.n);
+
+    localStorage.setItem(LS_PANTRY,   JSON.stringify(pantryOn));
+    localStorage.setItem(LS_GRAINS,   JSON.stringify(grainsOn));
+    localStorage.setItem(LS_NUTS,     JSON.stringify(nutsOn));
+    localStorage.setItem(LS_MUST,     JSON.stringify([...mustSet]));
+    localStorage.setItem(LS_CUSTOM,   JSON.stringify(customItems));
+    localStorage.setItem(LS_FLAVORS,  JSON.stringify([...selectedFlavors]));
+    localStorage.setItem(LS_CUISINES, JSON.stringify([...selectedCuisines]));
+    // Note: produce is intentionally not saved
+  }
+
+  function loadState() {
+    const newSession = isNewSession();
+
+    // Always apply defaults first
+    Object.values(INGREDIENTS).forEach(sec => {
+      sec.items.forEach(item => {
+        state[item.n] = item.defaultOn;
+      });
+    });
+
+    // Restore pantry/grains/nuts from localStorage (overrides defaults)
+    try {
+      const pantryOn = JSON.parse(localStorage.getItem(LS_PANTRY) || 'null');
+      if (pantryOn) {
+        INGREDIENTS.pantry.items.forEach(i => { state[i.n] = pantryOn.includes(i.n); });
+      }
+      const grainsOn = JSON.parse(localStorage.getItem(LS_GRAINS) || 'null');
+      if (grainsOn) {
+        INGREDIENTS.grains.items.forEach(i => { state[i.n] = grainsOn.includes(i.n); });
+      }
+      const nutsOn = JSON.parse(localStorage.getItem(LS_NUTS) || 'null');
+      if (nutsOn) {
+        INGREDIENTS.nuts.items.forEach(i => { state[i.n] = nutsOn.includes(i.n); });
+      }
+      // Produce: if new session, use defaults only (onion+garlic selected)
+      // If same session, produce stays as-is (defaults already applied)
+      // (produce is never persisted, so defaults always apply on reload)
+
+      // Must-use set
+      const savedMust = JSON.parse(localStorage.getItem(LS_MUST) || '[]');
+      savedMust.forEach(n => mustSet.add(n));
+
+      // Custom items
+      const savedCustom = JSON.parse(localStorage.getItem(LS_CUSTOM) || '[]');
+      savedCustom.forEach(item => {
+        customItems.push(item);
+        state[item.n] = item.on;
+      });
+
+      // Mood selections
+      const savedFlavors  = JSON.parse(localStorage.getItem(LS_FLAVORS)  || '[]');
+      const savedCuisines = JSON.parse(localStorage.getItem(LS_CUISINES) || '[]');
+      savedFlavors.forEach(f => selectedFlavors.add(f));
+      savedCuisines.forEach(c => selectedCuisines.add(c));
+
+    } catch(e) {
+      console.warn('Could not restore state from localStorage:', e);
+    }
+
+    markSession();
+  }
+
+  // ── INGREDIENT STATE CYCLE ───────────────────────────────────────
+  // off -> on -> must -> off
+  function cycleIngredient(name) {
+    if (mustSet.has(name)) {
+      mustSet.delete(name);
+      state[name] = false;
+    } else if (state[name]) {
+      mustSet.add(name);
+    } else {
+      state[name] = true;
+    }
+    saveState();
+  }
+
+  function getRowClass(name, cls) {
+    if (mustSet.has(name)) return 'must-' + cls;
+    if (state[name])       return 'on-'   + cls;
+    return '';
+  }
+
+  // ── DESKTOP RENDERING ───────────────────────────────────────────
+  function renderDesktop() {
+    const wrap = document.getElementById('desktopColumns');
+    wrap.innerHTML = '';
+
+    Object.entries(INGREDIENTS).forEach(([id, sec]) => {
+      const allItems = id === 'pantry'
+        ? [...sec.items, ...customItems]
+        : sec.items;
+
+      const shown = expanded ? allItems : allItems.slice(0, PREVIEW_COUNT);
+      const selCount = allItems.filter(i => state[i.n] || mustSet.has(i.n)).length;
+
+      const col = document.createElement('div');
+      col.className = 'col ' + id;
+
+      // Clicking the column header area (not an ingredient) triggers expand
+      col.addEventListener('click', e => {
+        if (!e.target.closest('.ing-row') && !expanded) toggleExpand();
+      });
+
+      let rowsHTML = shown.map(item => {
+        const rc = getRowClass(item.n, id);
+        const star = rc.startsWith('must') ? '<span class="must-star">\u2605</span>' : '';
+        return `<div class="ing-row ${rc}" data-name="${item.n}" data-sec="${id}">
+                  <span class="ing-name">${item.n}${star}</span>
+                </div>`;
+      }).join('');
+
+      col.innerHTML = `
+        <div class="col-head">
+          <div class="col-icon">${sec.icon}</div>
+          <div>
+            <div class="col-title">${sec.label}</div>
+            <div class="col-count">${selCount} selected</div>
+          </div>
+        </div>
+        <div class="col-divider"></div>
+        <div class="col-body">${rowsHTML}</div>`;
+
+      col.querySelectorAll('.ing-row').forEach(row => {
+        row.addEventListener('click', e => {
+          e.stopPropagation();
+          cycleIngredient(row.dataset.name);
+          renderDesktop();
+        });
+      });
+
+      wrap.appendChild(col);
+    });
+  }
+
+  function toggleExpand() {
+    expanded = !expanded;
+    document.getElementById('expandLabel').textContent = expanded ? 'show less' : 'show more';
+    document.getElementById('expandArr').innerHTML     = expanded ? '&#9650;' : '&#9660;';
+    document.getElementById('expandBar').classList.toggle('open', expanded);
+    renderDesktop();
+  }
+
+  // ── MOBILE RENDERING ────────────────────────────────────────────
+  function renderMobile() {
+    const grid = document.getElementById('mobileGrid');
+    grid.innerHTML = '';
+
+    Object.entries(INGREDIENTS).forEach(([id, sec]) => {
+      const allItems = id === 'pantry'
+        ? [...sec.items, ...customItems]
+        : sec.items;
+      const count = allItems.filter(i => state[i.n] || mustSet.has(i.n)).length;
+      const hasCls = count ? id + '-has' : '';
+
+      const btn = document.createElement('div');
+      btn.className = 'cat-btn ' + id;
+      btn.innerHTML = `
+        <span class="cat-badge ${hasCls}">${count ? count + ' \u2713' : '\u2014'}</span>
+        <span class="cat-btn-icon">${sec.icon}</span>
+        <span class="cat-btn-name">${sec.label}</span>
+        <span class="cat-btn-preview">${allItems.slice(0,3).map(i=>i.n).join(', ')}\u2026</span>`;
+
+      btn.addEventListener('click', () => openModal(id));
+      grid.appendChild(btn);
+    });
+  }
+
+  function openModal(id) {
+    activeModal = id;
+    const sec = INGREDIENTS[id];
+    document.getElementById('modalTitle').innerHTML = sec.icon + ' ' + sec.label;
+    renderModalBody();
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function renderModalBody() {
+    if (!activeModal) return;
+    const id  = activeModal;
+    const sec = INGREDIENTS[id];
+    const allItems = id === 'pantry'
+      ? [...sec.items, ...customItems]
+      : sec.items;
+
+    const body = document.getElementById('modalBody');
+    body.innerHTML = '';
+
+    allItems.forEach(item => {
+      const rc   = getRowClass(item.n, id);
+      const star = rc.startsWith('must') ? '<span class="must-star">\u2605</span>' : '';
+      const row  = document.createElement('div');
+      row.className = 'ing-row ' + rc;
+      row.innerHTML = `<span class="ing-name">${item.n}${star}</span>`;
+      row.addEventListener('click', () => {
+        cycleIngredient(item.n);
+        renderModalBody();
+        renderMobile();
+      });
+      body.appendChild(row);
+    });
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('open');
+    activeModal = null;
+  }
+
+  // ── SEARCH ──────────────────────────────────────────────────────
+  function allIngredientNames() {
+    return [
+      ...Object.values(INGREDIENTS).flatMap(s => s.items.map(i => i.n)),
+      ...customItems.map(i => i.n)
+    ];
+  }
+
+  function initSearch() {
+    const input = document.getElementById('searchInput');
+    const drop  = document.getElementById('searchDrop');
+
+    input.addEventListener('input', () => {
+      const v = input.value.trim().toLowerCase();
+      if (!v) { drop.classList.remove('open'); return; }
+
+      const matches = allIngredientNames()
+        .filter(n => n.toLowerCase().includes(v))
+        .slice(0, 6);
+
+      drop.innerHTML = '';
+
+      matches.forEach(name => {
+        const item = document.createElement('div');
+        item.className = 'search-drop-item';
+        item.textContent = name;
+        item.addEventListener('click', () => {
+          state[name] = true;
+          saveState();
+          renderDesktop(); renderMobile();
+          input.value = ''; drop.classList.remove('open');
+        });
+        drop.appendChild(item);
+      });
+
+      // "Add custom" option
+      const typed = input.value.trim();
+      if (typed && !allIngredientNames().map(n=>n.toLowerCase()).includes(typed.toLowerCase())) {
+        const add = document.createElement('div');
+        add.className = 'search-drop-item add-custom';
+        add.textContent = '+ Add \u201c' + typed + '\u201d';
+        add.addEventListener('click', () => {
+          const newItem = { n: typed, defaultOn: false };
+          customItems.push(newItem);
+          state[typed] = true;
+          saveState();
+          renderDesktop(); renderMobile();
+          input.value = ''; drop.classList.remove('open');
+        });
+        drop.appendChild(add);
+      }
+
+      drop.classList.add('open');
+    });
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.search-wrap')) drop.classList.remove('open');
+    });
+  }
+
+  // ── MOOD CHIPS ──────────────────────────────────────────────────
+  function renderMoodChips() {
+    const flavorWrap  = document.getElementById('flavorChips');
+    const cuisineWrap = document.getElementById('cuisineChips');
+
+    FLAVORS.forEach(f => {
+      const chip = document.createElement('span');
+      chip.className = 'm-chip' + (selectedFlavors.has(f) ? ' fl-on' : '');
+      chip.textContent = f;
+      chip.addEventListener('click', () => {
+        if (selectedFlavors.has(f)) selectedFlavors.delete(f);
+        else selectedFlavors.add(f);
+        chip.classList.toggle('fl-on');
+        saveState();
+      });
+      flavorWrap.appendChild(chip);
+    });
+
+    CUISINES.forEach(c => {
+      const chip = document.createElement('span');
+      chip.className = 'm-chip' + (selectedCuisines.has(c) ? ' cu-on' : '');
+      chip.textContent = c;
+      chip.addEventListener('click', () => {
+        if (selectedCuisines.has(c)) selectedCuisines.delete(c);
+        else selectedCuisines.add(c);
+        chip.classList.toggle('cu-on');
+        saveState();
+      });
+      cuisineWrap.appendChild(chip);
+    });
+  }
+
+  // ── API CALL ────────────────────────────────────────────────────
+  async function fetchRecipeIdeas() {
+    const available = Object.keys(state).filter(n => state[n] && !mustSet.has(n));
+    const must      = [...mustSet];
+    const flavors   = [...selectedFlavors];
+    const cuisines  = [...selectedCuisines];
+
+    const ingredientLine = available.length
+      ? 'Available ingredients: ' + available.join(', ') + '.'
+      : 'No specific ingredients selected.';
+    const mustLine = must.length
+      ? 'Ingredients that MUST be included: ' + must.join(', ') + '.'
+      : '';
+    const flavorLine  = flavors.length  ? 'Flavor mood: '    + flavors.join(', ')  + '.' : '';
+    const cuisineLine = cuisines.length ? 'Cuisine style: '  + cuisines.join(', ') + '.' : '';
+
+    const prompt = `You are a helpful vegan recipe assistant. Suggest exactly 5 plant-based recipe ideas based on the user's available ingredients and preferences.
+
+${ingredientLine}
+${mustLine}
+${flavorLine}
+${cuisineLine}
+
+Rules:
+- All recipes must be 100% plant-based (no meat, fish, dairy, eggs, or honey).
+- Use primarily the listed ingredients; you may assume the user has basic pantry staples (water, salt, pepper, oil) even if not listed.
+- Do NOT invent or hallucinate URLs, websites, or sources.
+- Return ONLY a valid JSON array with no preamble, no explanation, no markdown fences.
+- Each item in the array must have exactly these fields:
+  "name": string (dish name),
+  "emoji": string (one relevant emoji),
+  "description": string (2-3 sentences describing the dish, its flavour, and why it works with the ingredients)
+
+Example format:
+[
+  {"name":"Aglio e Olio","emoji":"🍝","description":"..."},
+  ...
+]`;
+
+    const response = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 1200
+      })
+    });
+
+    if (!response.ok) throw new Error('Worker responded with ' + response.status);
+
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+
+    // Strip any accidental markdown fences before parsing
+    const raw = data.text.replace(/```json|```/gi, '').trim();
+    const recipes = JSON.parse(raw);
+
+    if (!Array.isArray(recipes)) throw new Error('Unexpected response format');
+    return recipes;
+  }
+
+  // ── RENDER RESULTS ──────────────────────────────────────────────
+  function renderResults(recipes) {
+    const wrap = document.getElementById('resultsContent');
+    wrap.innerHTML = '';
+
+    const grid = document.createElement('div');
+    grid.className = 'cards-grid';
+
+    recipes.forEach(r => {
+      const card = document.createElement('div');
+      card.className = 'recipe-card';
+      card.innerHTML = `
+        <div class="recipe-card-emoji">${r.emoji || '🍽\uFE0F'}</div>
+        <div class="recipe-card-name">${r.name}</div>
+        <div class="recipe-card-desc">${r.description}</div>
+        <div class="card-actions">
+          <button class="btn-recipe" data-name="${r.name}">Get full recipe</button>
+          <button class="btn-search" data-name="${r.name}">Search online &#8599;</button>
+        </div>`;
+
+      card.querySelector('.btn-recipe').addEventListener('click', () => {
+        getFullRecipe(r.name);
+      });
+      card.querySelector('.btn-search').addEventListener('click', () => {
+        const query = encodeURIComponent(r.name + ' vegan recipe');
+        window.open('https://www.ecosia.org/search?q=' + query, '_blank');
+      });
+
+      grid.appendChild(card);
+    });
+
+    wrap.appendChild(grid);
+  }
+
+  // ── FULL RECIPE ─────────────────────────────────────────────────
+  async function getFullRecipe(dishName) {
+    showPage('page-loading');
+
+    try {
+      const available = Object.keys(state).filter(n => state[n] && !mustSet.has(n));
+      const must      = [...mustSet];
+
+      const prompt = `You are a helpful vegan recipe assistant. Write a complete recipe for "${dishName}".
+
+Available ingredients the user has: ${available.join(', ')}.
+${must.length ? 'Must include: ' + must.join(', ') + '.' : ''}
+
+Rules:
+- The recipe must be 100% plant-based.
+- Do NOT invent or hallucinate URLs or sources.
+- Return ONLY valid JSON with no preamble, no markdown fences.
+- The JSON must have exactly these fields:
+  "name": string,
+  "emoji": string (one emoji),
+  "description": string (1-2 sentences),
+  "servings": string (e.g. "serves 2"),
+  "time": string (e.g. "30 minutes"),
+  "ingredients": array of strings,
+  "steps": array of strings`;
+
+      const response = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{ role: 'user', content: prompt }],
+          max_tokens: 1500
+        })
+      });
+
+      if (!response.ok) throw new Error('Worker error ' + response.status);
+      const data = await response.json();
+      if (data.error) throw new Error(data.error);
+
+      const raw    = data.text.replace(/```json|```/gi, '').trim();
+      const recipe = JSON.parse(raw);
+
+      renderFullRecipe(recipe);
+      showPage('page-results');
+
+    } catch(e) {
+      showError('Couldn\u2019t load that recipe. Please try again.', true);
+    }
+  }
+
+  function renderFullRecipe(recipe) {
+    const wrap = document.getElementById('resultsContent');
+    wrap.innerHTML = `
+      <div class="recipe-card" style="max-width:640px;margin:0 auto;">
+        <div class="recipe-card-emoji">${recipe.emoji || '🍽\uFE0F'}</div>
+        <div class="recipe-card-name" style="font-size:1.2rem">${recipe.name}</div>
+        <div style="font-size:0.8rem;color:#aaa;margin-top:-4px">${recipe.servings || ''} &nbsp;&middot;&nbsp; ${recipe.time || ''}</div>
+        <div class="recipe-card-desc">${recipe.description}</div>
+        <div style="margin-top:4px">
+          <div style="font-size:0.78rem;font-weight:600;color:#aaa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px">Ingredients</div>
+          <ul style="padding-left:1.2rem;display:flex;flex-direction:column;gap:4px">
+            ${recipe.ingredients.map(i => `<li style="font-size:0.875rem;color:#444">${i}</li>`).join('')}
+          </ul>
+        </div>
+        <div style="margin-top:8px">
+          <div style="font-size:0.78rem;font-weight:600;color:#aaa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px">Method</div>
+          <ol style="padding-left:1.2rem;display:flex;flex-direction:column;gap:10px">
+            ${recipe.steps.map(s => `<li style="font-size:0.875rem;color:#444;line-height:1.6">${s}</li>`).join('')}
+          </ol>
+        </div>
+        <div class="card-actions" style="margin-top:8px">
+          <button class="btn-search" onclick="window.open('https://www.ecosia.org/search?q=${encodeURIComponent(recipe.name + ' vegan recipe')}','_blank')">Search online &#8599;</button>
+        </div>
+      </div>`;
+  }
+
+  // ── PAGE NAVIGATION ─────────────────────────────────────────────
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+
+  function showError(msg, withBack) {
+    const wrap = document.getElementById('resultsContent');
+    wrap.innerHTML = `<div class="error-msg">
+      ${msg}
+      ${withBack ? '<br><button onclick="showPage(\'page-results\')">&#8592; Back to suggestions</button>' : ''}
+    </div>`;
+    showPage('page-results');
+  }
+
+  // ── INIT ────────────────────────────────────────────────────────
+  function init() {
+    loadState();
+    renderDesktop();
+    renderMobile();
+    renderMoodChips();
+    initSearch();
+
+    // Expand bar click
+    document.getElementById('expandBar').addEventListener('click', toggleExpand);
+
+    // Find recipes button
+    document.getElementById('findBtn').addEventListener('click', async () => {
+      showPage('page-loading');
+      try {
+        const recipes = await fetchRecipeIdeas();
+        renderResults(recipes);
+        showPage('page-results');
+      } catch(e) {
+        console.error(e);
+        showError('Something went wrong connecting to the recipe engine. Please check your internet connection and try again.');
+      }
+    });
+
+    // Back button
+    document.getElementById('backBtn').addEventListener('click', () => {
+      showPage('page-ingredients');
+    });
+
+    // Modal close
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    document.getElementById('modalOverlay').addEventListener('click', e => {
+      if (e.target === document.getElementById('modalOverlay')) closeModal();
+    });
+  }
+
+  init();
+  </script>
+</body>
+</html>
